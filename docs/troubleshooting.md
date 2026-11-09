@@ -126,6 +126,27 @@ If you are on an older revision, the cheap recovery is `/devcontainer off` follo
 call (`off` is the only state that re-enables auto-selection). `/devcontainer list` does **not** repair this
 status, and `/devcontainer up` works but rebuilds nothing and is not needed.
 
+### `workspace-not-allowed` (and a project that is outside Pi's directory)
+
+The policy allows a container to be operated on only when its workspace is:
+
+- the **session cwd** (the directory Pi was started in — always included), or
+- a directory **beneath** it, or
+- one listed in **`allowedWorkspaceRoots`** in the **global** config
+  (`${PI_CODING_AGENT_DIR:-~/.pi/agent}/extensions/pi-devcontainer-manager.json`).
+  A project config can only NARROW that list, never widen it.
+
+So the common trap is a devcontainer one level **up**: Pi started in `repo/packages/app` while the container is
+labelled for `repo`, which is a *parent* and therefore refused. The refusal now names the requested workspace, the
+session cwd and the effective roots, so this is diagnosable without guessing.
+
+Fix it by starting Pi in the project root that contains `.devcontainer` (or its parent), or by granting the root in
+the global file, then `/reload`.
+
+The registry applies the same rule: a labelled container outside the allowed roots is **not** listed as a target
+(it used to be listed, selectable, and then refused on every operation). A warning names the container and the
+roots when one is dropped.
+
 ### `bash` refuses to run anything
 
 That is the fail-closed contract. `bash` is routed into the selected

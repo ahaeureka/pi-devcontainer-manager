@@ -290,6 +290,32 @@ describe("discoverHostConfigs", () => {
   });
 });
 
+
+/** A fake filesystem whose only content is an existing session cwd. */
+function fsTreeWithCwd(cwd: string): FakeFs {
+  const fs = fsTree();
+  const parts = cwd.split("/").filter(Boolean);
+  for (let i = 1; i <= parts.length; i += 1) fs.dirs.add(`/${parts.slice(0, i).join("/")}`);
+  return fs;
+}
+
+/** Variant of the `registry` helper above that takes an explicit session cwd. */
+function registryWith(
+  fs: FakeFs,
+  docker: readonly DockerContainer[],
+  overrides: { sessionCwd: string; roots?: readonly string[] },
+) {
+  return buildWorkspaceRegistry({
+    options: {
+      sessionCwd: overrides.sessionCwd,
+      allowedWorkspaceRoots: overrides.roots ?? [],
+      discovery: DEFAULT_DISCOVERY,
+      traversal: fakeTraversal(fs),
+    },
+    dockerCandidates: docker,
+  });
+}
+
 describe("buildWorkspaceRegistry", () => {
   function registry(
     fs: FakeFs,
@@ -470,5 +496,50 @@ describe("buildWorkspaceRegistry", () => {
     const result = registry(fs, []);
     expect(result.entries).toHaveLength(1);
     expect(result.entries[0]?.kind === "config" && result.entries[0].primaryConfig.configKind).toBe(".devcontainer/devcontainer.json");
+  });
+});
+
+describe("the registry offers only workspaces the policy will allow", () => {
+  // The reported defect: a labelled container outside the allowed roots appeared in `/devcontainer list`
+  // (container-only), could be selected with `/devcontainer use`, and then EVERY operation was refused
+  // `workspace-not-allowed`. The registry and the policy must answer the same question the same way.
+  const fs = fsTreeWithCwd("/work/sub");
+
+  it("drops a container labelled for a PARENT of the session cwd, with a diagnostic saying why", () => {
+    const result = registryWith(fs, [
+      dockerCandidate({ id: "parent01", workspaceKey: "/work", state: "running" }),
+      dockerCandidate({ id: "inside01", workspaceKey: "/work/sub", state: "running" }),
+    ], { sessionCwd: "/work/sub" });
+
+    // The in-scope container is still offered...
+    expect(result.entries.map((e) => e.workspacePath)).toEqual(["/work/sub"]);
+    // ...and the out-of-scope one is reported, never silently swallowed.
+    const diagnostic = result.diagnostics.find((d) => d.includes("parent01"));
+    expect(diagnostic).toBeDefined();
+    expect(diagnostic).toContain("outside the allowed workspace roots");
+    expect(diagnostic).toContain("/work/sub");
+    expect(diagnostic).toContain("allowedWorkspaceRoots");
+  });
+
+  it("keeps a sibling container only when a configured root covers it", () => {
+    const docker = [dockerCandidate({ id: "sibling1", workspaceKey: "/work/other", state: "running" })];
+
+    expect(registryWith(fs, docker, { sessionCwd: "/work/sub" }).entries).toEqual([]);
+    expect(
+      registryWith(fs, docker, { sessionCwd: "/work/sub", roots: ["/work"] }).entries.map((e) => e.workspacePath),
+    ).toEqual(["/work/other"]);
+  });
+
+  it("still merges an in-scope container into its config entry", () => {
+    const withConfig = fsTreeWithCwd("/work/a");
+    addFile(withConfig, "/work/a/.devcontainer/devcontainer.json");
+    const result = registryWith(withConfig, [dockerCandidate({ id: "aa11", workspaceKey: "/work/a", state: "running" })], {
+      sessionCwd: "/work/a",
+    });
+
+    expect(result.entries).toEqual([
+      configEntry({ workspacePath: "/work/a", containers: [candidate("aa11", "running", "ghcr.io/devcontainers/universal:latest")] }),
+    ]);
+    expect(result.diagnostics).toEqual([]);
   });
 });

@@ -38,7 +38,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { createBashToolDefinition, createLocalBashOperations } from "@earendil-works/pi-coding-agent";
 
-import { defaultConfigPaths, loadConfigWithDiagnostics } from "../src/config.js";
+import { defaultConfigPaths, loadConfigWithDiagnostics, withSessionRoot } from "../src/config.js";
 import { createDiagnosticSink, reportDiscoveryDiagnostics, type DiagnosticSink } from "../src/discovery-diagnostics.js";
 import { allowsAutoSelection, decideActivation, surfacesFor, type ActivationDecision } from "../src/activation.js";
 import {
@@ -330,6 +330,9 @@ function composeRuntime(
     autoSelect,
     resolveContainerWorkspace,
     mappingFor: readMapping,
+    // Facts a `workspace-not-allowed` refusal must name: the cwd is always allowed, and the global file is the one
+    // an operator can widen the roots in (a project file can only narrow).
+    policyContext: { sessionCwd: sessionWorkspace, globalConfigPath: defaultConfigPaths(sessionWorkspace).globalPath },
   });
   const bashOperations = createRoutedBashOperations({
     execution,
@@ -480,12 +483,8 @@ function renderSelectionSummary(
  */
 /** Compose the effective config, always including the session cwd as a root. */
 function composeRuntimeConfig(cwd: string, base: EffectiveConfig): EffectiveConfig {
-  const roots = new Set([...base.allowedWorkspaceRoots]);
-  roots.add(cwd);
-  return {
-    ...base,
-    allowedWorkspaceRoots: Object.freeze([...roots]),
-  };
+  // One implementation, shared with the dsh entry (`withSessionRoot`).
+  return withSessionRoot(base, cwd);
 }
 
 /** Persist a selection record into the session. */

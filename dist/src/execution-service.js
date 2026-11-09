@@ -620,13 +620,41 @@ export class ExecutionService {
                 initiator: input.initiator,
                 ...(input.workspace !== undefined ? { workspace: input.workspace } : {}),
             }, { outputTruncated: false });
+            const reason = snapshot.denialReason ?? "policy";
+            const guidance = this.denialGuidance(reason, input.workspace);
             throw new RuntimeError({
                 kind: "policy-denied",
-                message: `Operation '${input.operation}' was denied: ${snapshot.denialReason ?? "policy"}.`,
-                remedy: "Review workspace-root, environment, destructive, and host-execution policy.",
+                message: `Operation '${input.operation}' was denied: ${reason}.${guidance.detail !== undefined ? `\n${guidance.detail}` : ""}`,
+                remedy: guidance.remedy,
             });
         }
         return snapshot;
+    }
+    /**
+     * Turn a denial reason into the facts and the fix.
+     *
+     * `workspace-not-allowed` was the one an operator could not act on: the message named neither the workspace, nor
+     * the allowed set, nor the file to edit — and the allowed set is "session cwd plus configured roots", which is not
+     * guessable. The other reasons keep their existing generic remedy.
+     */
+    denialGuidance(reason, workspace) {
+        if (reason !== "workspace-not-allowed")
+            return { remedy: "Review workspace-root, environment, destructive, and host-execution policy." };
+        const roots = this.options.config.allowedWorkspaceRoots;
+        const cwd = this.options.policyContext?.sessionCwd;
+        const globalPath = this.options.policyContext?.globalConfigPath;
+        const facts = [
+            workspace !== undefined ? `requested workspace: ${workspace}` : undefined,
+            cwd !== undefined ? `session cwd (always allowed): ${cwd}` : undefined,
+            roots.length > 0 ? `allowed roots: ${roots.join(", ")}` : "allowed roots: (only the session cwd)",
+        ].filter((line) => line !== undefined);
+        return {
+            detail: facts.join("\n"),
+            remedy: "A container is only operated on when its workspace is the session cwd, a directory beneath it, or one " +
+                "listed in allowedWorkspaceRoots. Start Pi in the project (or its parent) that contains .devcontainer, " +
+                `or add that directory to allowedWorkspaceRoots in the GLOBAL config (${globalPath ?? "<agent dir>/extensions/pi-devcontainer-manager.json"}) ` +
+                "— a project config can only narrow that list — then run /reload.",
+        };
     }
     audit(snapshot, ctx, request, extra, targetIdOverride) {
         const targetId = targetIdOverride ?? ctx?.candidateId;

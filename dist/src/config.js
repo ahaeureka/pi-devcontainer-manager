@@ -36,6 +36,19 @@ export const DEFAULTS = Object.freeze({
  * config placed beside the extension auto-discovery folder is silently ignored
  * and the restrictive defaults apply instead.
  */
+/**
+ * The effective config for ONE session, with the session's own directory always usable.
+ *
+ * The policy scope must include the directory the operator opened (Pi: the session cwd; dsh: the configured
+ * workspace) or nothing works out of the box — `allowedWorkspaceRoots` ships empty and a request for the very
+ * project you are standing in would answer `workspace-not-allowed`. Both entries call this, so the two harnesses
+ * cannot drift (the same "one owner" rule the path predicates follow).
+ */
+export function withSessionRoot(config, sessionCwd) {
+    const roots = new Set(config.allowedWorkspaceRoots);
+    roots.add(resolve(sessionCwd));
+    return { ...config, allowedWorkspaceRoots: Object.freeze([...roots]) };
+}
 export function defaultAgentDirectory(env = process.env, home = homedir()) {
     const override = env.PI_CODING_AGENT_DIR;
     return override !== undefined && override.length > 0 ? override : join(home, ".pi", "agent");

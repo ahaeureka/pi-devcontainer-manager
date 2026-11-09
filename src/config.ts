@@ -45,6 +45,20 @@ export interface ConfigPaths {
  * config placed beside the extension auto-discovery folder is silently ignored
  * and the restrictive defaults apply instead.
  */
+/**
+ * The effective config for ONE session, with the session's own directory always usable.
+ *
+ * The policy scope must include the directory the operator opened (Pi: the session cwd; dsh: the configured
+ * workspace) or nothing works out of the box — `allowedWorkspaceRoots` ships empty and a request for the very
+ * project you are standing in would answer `workspace-not-allowed`. Both entries call this, so the two harnesses
+ * cannot drift (the same "one owner" rule the path predicates follow).
+ */
+export function withSessionRoot(config: EffectiveConfig, sessionCwd: string): EffectiveConfig {
+  const roots = new Set(config.allowedWorkspaceRoots);
+  roots.add(resolve(sessionCwd));
+  return { ...config, allowedWorkspaceRoots: Object.freeze([...roots]) };
+}
+
 export function defaultAgentDirectory(
   env: Readonly<Record<string, string | undefined>> = process.env,
   home: string = homedir(),

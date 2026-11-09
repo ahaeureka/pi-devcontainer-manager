@@ -257,6 +257,13 @@ export function buildWorkspaceRegistry(input) {
             primaryConfig: configCandidates[0],
         });
     }
+    // The SAME containment rule the policy applies (`isWorkspaceAllowed`): a labelled container whose workspace
+    // lies outside the allowed roots is never offered. Before this, such a container appeared in
+    // `/devcontainer list` (a `container-only` entry), could be selected with `/devcontainer use`, and then every
+    // operation was refused `workspace-not-allowed` — the registry and the policy answered the same question
+    // differently, so the extension advertised a target it would never drive.
+    const allowedRoots = workspaceRootsFor(options.sessionCwd, options.allowedWorkspaceRoots, traversal.realpath);
+    const isAllowedWorkspace = (path) => allowedRoots.some((root) => isWithinWorkspace(root, path));
     const dockerByKey = new Map();
     for (const candidate of input.dockerCandidates) {
         if (candidate.workspaceKey === undefined) {
@@ -264,6 +271,13 @@ export function buildWorkspaceRegistry(input) {
             continue;
         }
         const key = traversal.realpath(candidate.workspaceKey);
+        if (!isAllowedWorkspace(key)) {
+            // Dropped, but never silently: the operator can fix the scope and see this reason in the warning channel.
+            diagnostics.push(`docker container ${candidate.id} is labelled for ${key}, which is outside the allowed workspace roots ` +
+                `(${allowedRoots.join(", ")}); no workspace entry created. Start Pi in that project, or add it to ` +
+                `allowedWorkspaceRoots in the global config, then run /reload.`);
+            continue;
+        }
         const list = dockerByKey.get(key);
         if (list === undefined)
             dockerByKey.set(key, [candidate]);

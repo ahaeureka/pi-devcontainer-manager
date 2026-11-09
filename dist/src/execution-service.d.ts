@@ -174,6 +174,14 @@ export interface ExecutionServiceOptions {
      * request from outside the bound target is allowed (AC-8).
      */
     readonly workspaceHasConfig?: (workspace: string) => boolean;
+    /**
+     * Where the effective global configuration lives, and the session cwd, so a `workspace-not-allowed` refusal can
+     * name the exact file to edit and the facts that produced the allowed set. Presentation only.
+     */
+    readonly policyContext?: {
+        readonly sessionCwd?: string;
+        readonly globalConfigPath?: string;
+    };
 }
 export declare class ExecutionService {
     private readonly options;
@@ -263,6 +271,14 @@ export declare class ExecutionService {
     private withFailureDiagnostic;
     private finishLifecycleLog;
     private authorize;
+    /**
+     * Turn a denial reason into the facts and the fix.
+     *
+     * `workspace-not-allowed` was the one an operator could not act on: the message named neither the workspace, nor
+     * the allowed set, nor the file to edit — and the allowed set is "session cwd plus configured roots", which is not
+     * guessable. The other reasons keep their existing generic remedy.
+     */
+    private denialGuidance;
     private audit;
     /** Is this workspace itself a DevContainer project? (injectable for tests) */
     private projectProbe;

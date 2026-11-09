@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { Service } from "@deepseek-ai/cordis";
 import Schema from "@deepseek-ai/schemastery";
 import { JsonlAuditWriter, defaultAuditDirectory } from "../../src/audit.js";
-import { defaultConfigPaths, loadConfigWithDiagnostics } from "../../src/config.js";
+import { defaultConfigPaths, loadConfigWithDiagnostics, withSessionRoot } from "../../src/config.js";
 import { ExecutionService } from "../../src/execution-service.js";
 import { hostToContainer, readWorkspaceConfigFacts } from "../../src/path-mapper.js";
 import { configPathOf, selectedConfigPathFor } from "../../src/registry-entry.js";
@@ -19,7 +19,9 @@ export function composeDshRuntime(options) {
         projectPath: options.projectConfigPath ?? defaults.projectPath,
     };
     const loaded = loadConfigWithDiagnostics(paths, { projectTrusted: options.projectTrusted ?? false });
-    const config = loaded.config;
+    // The configured workspace is this harness's "session cwd": always usable, exactly as the Pi entry treats ctx.cwd
+    // (otherwise a fresh install answers `workspace-not-allowed` for the project it was pointed at).
+    const config = withSessionRoot(loaded.config, workspace);
     // Honor `audit.directory`/`audit.enabled` exactly as the Pi entry does: one audit trail format,
     // one retention policy, whichever harness produced the record.
     const audit = new JsonlAuditWriter(config.audit.directory ?? defaultAuditDirectory(), config.audit.retentionDays, config.audit.enabled);
@@ -77,6 +79,7 @@ export function composeDshRuntime(options) {
         dockerLifecycle: host.dockerLifecycle,
         audit,
         mappingFor,
+        policyContext: { sessionCwd: workspace, globalConfigPath: paths.globalPath },
         resolveContainerWorkspace: async (hostWorkspace) => {
             const mapping = await mappingFor(hostWorkspace);
             return mapping === undefined ? undefined : hostToContainer(hostWorkspace, mapping) ?? undefined;

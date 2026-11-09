@@ -840,3 +840,67 @@ describe("one lifecycle operation per workspace (single-flight)", () => {
     await first;
   });
 });
+
+describe("a workspace-not-allowed refusal names the facts and the fix", () => {
+  // Before this the agent got "Operation 'container-exec' was denied: workspace-not-allowed." plus a generic
+  // remedy: no workspace, no allowed set, no file to edit — and the allowed set ("session cwd plus configured
+  // roots") is not guessable. A reported session could only guess.
+  const service = () =>
+    new ExecutionService({
+      config: makeConfig({ allowedWorkspaceRoots: ["/ws/project-a"] }),
+      targetStore: fakeTargetStore().store,
+      devcontainer: fakeDevcontainer([]).adapter,
+      dockerLifecycle: fakeDockerLifecycle().adapter,
+      audit: { write: vi.fn(), prune: vi.fn() },
+      policyContext: {
+        sessionCwd: "/ws/project-a",
+        globalConfigPath: "/agent/extensions/pi-devcontainer-manager.json",
+      },
+    });
+
+  it("lists the requested workspace, the session cwd and the effective roots", async () => {
+    const error = await service()
+      .exec({ operation: "container-exec", initiator: "tool", workspace: "/other/project", cmd: "pwd", args: [] })
+      .catch((thrown: unknown) => thrown);
+
+    const message = (error as RuntimeError).message;
+    expect(error).toMatchObject({ kind: "policy-denied" });
+    expect(message).toContain("workspace-not-allowed");
+    expect(message).toContain("requested workspace: /other/project");
+    expect(message).toContain("session cwd (always allowed): /ws/project-a");
+    expect(message).toContain("allowed roots: /ws/project-a");
+  });
+
+  it("names the global config file and the /reload requirement in the remedy", async () => {
+    const error = await service()
+      .exec({ operation: "container-exec", initiator: "tool", workspace: "/other/project", cmd: "pwd", args: [] })
+      .catch((thrown: unknown) => thrown);
+
+    const remedy = (error as RuntimeError).remedy ?? "";
+    expect(remedy).toContain("/agent/extensions/pi-devcontainer-manager.json");
+    expect(remedy).toContain("GLOBAL config");
+    expect(remedy).toMatch(/project config can only narrow/i);
+    expect(remedy).toContain("/reload");
+  });
+
+  it("keeps the generic remedy for the other denial reasons", async () => {
+    const error = await new ExecutionService({
+      config: makeConfig({ destructive: { allowRemove: false, allowStop: false } }),
+      targetStore: fakeTargetStore().store,
+      devcontainer: fakeDevcontainer([]).adapter,
+      dockerLifecycle: fakeDockerLifecycle().adapter,
+      audit: { write: vi.fn(), prune: vi.fn() },
+    })
+      .lifecycle({
+        operation: "stop",
+        initiator: "slash-command",
+        workspace: "/ws/project-a",
+        container: { id: "abc123", name: "project-a", state: "running", status: "running", image: "", created: "", labels: {} },
+        confirmation: { token: "t", action: "stop", containerId: "abc123" },
+      })
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as RuntimeError).message).toContain("destructive-operation-disabled");
+    expect((error as RuntimeError).remedy).toMatch(/Review workspace-root/i);
+  });
+});

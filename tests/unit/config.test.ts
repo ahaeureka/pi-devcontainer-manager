@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   compileConfig,
   defaultAgentDirectory,
   defaultConfigPaths,
   loadConfigWithDiagnostics,
+  withSessionRoot,
 } from "../../src/config.js";
 
 const GLOBAL_PATH = "/cfg/extensions/pi-devcontainer-manager.json";
@@ -154,5 +156,47 @@ describe("a malformed configuration layer withholds host execution", () => {
 
     expect(loaded.config.hostExecution.allow).toBe(true);
     expect(loaded.diagnostics).toEqual([]);
+  });
+});
+
+describe("withSessionRoot — one owner for the session's own scope", () => {
+  // Both entries (Pi's ctx.cwd, dsh's configured workspace) must include their own directory, or a fresh install
+  // answers `workspace-not-allowed` for the very project it was pointed at.
+  it("adds the session directory to the allowed roots", () => {
+    const base = compileConfig({});
+    expect(base.allowedWorkspaceRoots).toEqual([]);
+
+    expect(withSessionRoot(base, "/work/proj").allowedWorkspaceRoots).toEqual(["/work/proj"]);
+  });
+
+  it("keeps configured roots and does not duplicate an already-covered one", () => {
+    const base = compileConfig({ allowedWorkspaceRoots: ["/work"] });
+
+    expect(withSessionRoot(base, "/work/proj").allowedWorkspaceRoots).toEqual(["/work", "/work/proj"]);
+    expect(withSessionRoot(base, "/work").allowedWorkspaceRoots).toEqual(["/work"]);
+  });
+
+  it("does not mutate the config it was given", () => {
+    const base = compileConfig({});
+    withSessionRoot(base, "/work/proj");
+    expect(base.allowedWorkspaceRoots).toEqual([]);
+  });
+
+  it("normalizes the session directory the same way configured roots are normalized", () => {
+    expect(withSessionRoot(compileConfig({}), "/work/proj/../proj/").allowedWorkspaceRoots).toEqual(["/work/proj"]);
+  });
+});
+
+describe("both harness entries use the one session-scope owner", () => {
+  // The Pi entry and the dsh entry must not answer "which directory is in scope?" differently. dsh used to omit the
+  // call entirely, so a fresh install denied the workspace it was explicitly pointed at.
+  const read = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
+
+  it("the Pi entry composes the session cwd through withSessionRoot", () => {
+    expect(read("../../extensions/index.ts")).toMatch(/withSessionRoot\(base, cwd\)/);
+  });
+
+  it("the dsh entry composes its configured workspace through withSessionRoot", () => {
+    expect(read("../../extensions/dsh/runtime.ts")).toMatch(/withSessionRoot\(loaded\.config, workspace\)/);
   });
 });
