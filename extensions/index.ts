@@ -801,7 +801,7 @@ function registerBashReplacement(pi: ExtensionAPI, getRuntime: () => Runtime | u
       `Host-side file inspection and editing stay in the host file tools (read/ls/grep/find/write/edit) — they see the same workspace files as the container through the bind mount; prefer them over container bash for reading files.`,
       `Host administration (systemctl, host services, docker itself) does NOT belong here — use ${DEV_CONTAINER_HOST_EXEC_TOOL} for that.`,
       `PI_* environment variables are NOT available inside bash (session environment is not exposed to the container).`,
-      `If no target is selected or it is stopped, bash fails closed (target-stopped) — run /devcontainer up first.`,
+      `If no target is selected, bash fails closed (target-stopped). Recover with /devcontainer restart (the container exists but is stopped — no build), or /devcontainer up (no container exists at all).`,
     ],
   });
 }

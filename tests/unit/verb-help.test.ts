@@ -113,3 +113,22 @@ describe("restart vs up vs rebuild — the three answers to 'it is not running'"
     expect(rebuild?.summary).toMatch(/^DELETE/i);
   });
 });
+
+describe("agent-facing guidance names the right recovery verb", () => {
+  // These strings reach the model on every turn. Sending "stopped" to `up` is the exact
+  // wrong-verb mistake this feature was built to fix, so it is pinned at the source level
+  // (the guidelines live next to the tool definitions, not in a renderable structure).
+  const read = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
+
+  it("the exec tool guideline offers restart before up", () => {
+    const source = read("../../src/tools.ts");
+    expect(source).not.toMatch(/stopped.*run \/devcontainer up first/);
+    expect(source).toMatch(/recover with \/devcontainer restart/i);
+  });
+
+  it("the routed bash guideline does not send a stopped target to up", () => {
+    const source = read("../../extensions/index.ts");
+    expect(source).not.toMatch(/it is stopped.*up first/);
+    expect(source).toMatch(/\/devcontainer restart \(the container exists but is stopped/);
+  });
+});

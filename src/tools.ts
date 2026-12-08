@@ -113,7 +113,7 @@ export function createDevcontainerExecTool(options: ToolOptions): ToolDefinition
       `Use ${DEV_CONTAINER_EXEC_TOOL} when the user asks to run a command in their selected DevContainer: builds, tests, language toolchains (npm/pip/cargo/...), dev servers, or anything whose behavior depends on the container environment.`,
       `Prefer literal argv (["npm","test"]) over shell syntax; use the routed bash tool for pipelines.`,
       `Container is NOT the host: run container-environment work here, never host administration (systemctl, host services, docker itself).`,
-      `If no target is selected or it is stopped, ${DEV_CONTAINER_EXEC_TOOL} fails closed (target-stopped) — run /devcontainer up first instead of trying the host.`,
+      `If no target is selected or it is stopped, ${DEV_CONTAINER_EXEC_TOOL} fails closed (target-stopped) — recover with /devcontainer restart (starts the existing container, no build) or /devcontainer up (only when no container exists), never by trying the host.`,
     ],
     parameters: devcontainerExecParams,
     executionMode: "sequential",
