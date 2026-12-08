@@ -411,6 +411,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, and
 
 | Document | Contents |
 |---|---|
+| [docs/usage.zh-CN.md](docs/usage.zh-CN.md) | **使用指南** — practical usage guide (Chinese): quick start, which surface runs where, error lookup, real workflows |
 | [docs/installation.md](docs/installation.md) | Install, load, verify, uninstall |
 | [docs/configuration.md](docs/configuration.md) | Every key, default, and merge rule |
 | [docs/security.md](docs/security.md) | Threat model, gates, audit, `/devcontainer setup` |

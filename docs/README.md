@@ -10,6 +10,7 @@ Start with the [README](../README.md) if you just want to install and use it.
 
 | Page | Read it when |
 |---|---|
+| [使用指南（中文）](usage.zh-CN.md) | 日常怎么用：五分钟上手、每条路走哪儿、错误速查、真实工作流 |
 | [Installation](installation.md) | Installing, loading, or uninstalling the extension; setting up the Dev Containers CLI |
 | [Configuration](configuration.md) | Every configuration key, its default, and the global/project merge rules |
 | [Security](security.md) | Understanding the threat model, the policy gates, the audit trail, or `/devcontainer setup` |

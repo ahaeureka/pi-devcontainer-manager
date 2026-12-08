@@ -8,6 +8,13 @@ to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **[docs/usage.zh-CN.md](docs/usage.zh-CN.md) — a practical usage guide (Chinese).** The reference pages
+  answer "what does this key do"; nothing answered "I want to get work done, what do I type". Covers the
+  one-screen mental model, a five-minute start for Pi and for dsh (web/acp), how automatic target
+  adoption behaves, the run/select/rebuild/logs/host-escape task manual, the minimum viable
+  configuration with the merge rules that actually bite, five real workflows (first run, changed
+  Dockerfile, several projects, dsh, network-restricted builds), an error lookup table, the
+  security posture in operator terms, and uninstall/rollback.
 - **`/devcontainer rebuild [<path>] [--config <name|path>] [--no-cache]`** — deletes this workspace's
   container and recreates it from the configuration as it is NOW (`devcontainer up
   --remove-existing-container`, plus `--build-no-cache` for the image). `up` reuses a container the CLI

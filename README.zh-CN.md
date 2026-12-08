@@ -308,6 +308,7 @@ Docker 或 CLI 不可用时它们会自行跳过。CI 在每次推送时运行�
 
 | 文档 | 内容 |
 |---|---|
+| [docs/usage.zh-CN.md](docs/usage.zh-CN.md) | **使用指南**——五分钟上手、各入口执行位置、错误速查、真实工作流 |
 | [docs/installation.md](docs/installation.md) | 安装、加载、验证、卸载 |
 | [docs/configuration.md](docs/configuration.md) | 全部配置键、默认值与合并规则 |
 | [docs/security.md](docs/security.md) | 威胁模型、门禁、审计、`/devcontainer setup` |
