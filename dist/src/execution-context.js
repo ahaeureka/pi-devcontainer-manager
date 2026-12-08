@@ -31,6 +31,7 @@ export function renderExecutionContext(facts) {
     lines.push("Decision rules:");
     lines.push("- Result depends on the container toolchain, or on a container-only path → container surfaces.");
     lines.push("- Manages the host itself (docker daemon, host services/daemons), a host path outside the mount, or a build/test no container target can run → `devcontainer_host_exec`.");
+    lines.push("- The container is stopped rather than missing → `/devcontainer restart` starts it again with no build; use `up` only when no container exists, and `rebuild` only when the configuration changed.");
     lines.push("- Host-side file inspection/editing → the host file tools (read/write/edit); they see the same files via the bind mount.");
     if (facts.failure !== undefined) {
         const failure = facts.failure;

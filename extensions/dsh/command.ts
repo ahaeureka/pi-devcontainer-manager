@@ -7,6 +7,7 @@ import {
 import type { Context } from "@deepseek-ai/cordis";
 // Type-only: brings `ctx.commands` into the Context interface (optional peer at runtime).
 import type {} from "@deepseek-ai/dsh-commands";
+import { VERB_HELP } from "../../src/commands.js";
 import type { DshRuntime } from "./runtime.js";
 
 /**
@@ -36,32 +37,18 @@ export interface DevcontainerCommandDefinition {
   >;
 }
 
-const VERBS = [
-  "list",
-  "status",
-  "use",
-  "off",
-  "up",
-  "rebuild",
-  "build",
-  "stop",
-  "remove",
-  "logs",
-  "setup",
-  "host-exec",
-] as const;
+// The verb list is NOT maintained here: `VERB_HELP` (src/commands.ts) is the one catalogue, so the
+// dsh surface cannot drift from the Pi one.
+const VERBS = VERB_HELP.map((entry) => entry.verb);
 
 const USAGE = `Usage: devcontainer <verb> [args]
-  list | status                      discover projects and show the current target
-  use <workspace|container-id> [--config <name>]   bind the session's shell to a container
-  off                                clear the target
-  up [<path>] [--config <name>]      start (or reuse) the workspace's container
-  rebuild [<path>] [--config <name>] [--no-cache]  replace the container from the current config
-  build [<path>] [--config <name>]   build the image without starting anything
-  stop | remove <path>               destructive: requires an interactive confirmation (unavailable here)
-  logs [<path>]                      lifecycle transcript path
-  host-exec <argv…>                  audited host escape hatch (policy-gated)
-  setup                              install the Dev Containers CLI (needs a confirmation)`;
+
+${VERB_HELP.map((entry) => {
+  const head = entry.usage !== undefined ? entry.usage.replace(/^\/devcontainer /, "") : entry.verb;
+  return `${head}\n    ${entry.summary}`;
+}).join("\n")}
+
+Run \`devcontainer help\` for the full description of every verb.`;
 
 /**
  * Failure text uses this extension's `[kind] …` prefix convention for every refusal, typed error and

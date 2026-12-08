@@ -117,14 +117,35 @@ adopts the running container carrying this workspace's `devcontainer.local_folde
 Two things this deliberately does **not** do:
 
 - **It never resurrects a target you stopped.** `/devcontainer stop` leaves an `exited` container, and only a
-  **running** candidate is ever adopted, so the refusal stays until you start it again. `/devcontainer off` is
-  respected the same way (the session is `opted-out`, so nothing is auto-selected).
+  **running** candidate is ever adopted, so the refusal stays until you start it again — `/devcontainer restart`
+  is that action (see below). `/devcontainer off` is respected the same way (the session is `opted-out`, so
+  nothing is auto-selected).
 - **It never lets Docker's listing order decide.** Two running containers for one workspace stays
   `ambiguous-candidate`; that choice needs you (`/devcontainer use <container-id>`).
 
 If you are on an older revision, the cheap recovery is `/devcontainer off` followed by any container-routed
 call (`off` is the only state that re-enables auto-selection). `/devcontainer list` does **not** repair this
 status, and `/devcontainer up` works but rebuilds nothing and is not needed.
+
+### The container stopped — what restarts it WITHOUT rebuilding?
+
+Three verbs look similar and are not:
+
+| Verb | What it runs | Image | Container |
+|---|---|---|---|
+| `/devcontainer restart` | `docker start <id>` | untouched | the SAME container, restarted |
+| `/devcontainer up` | Dev Containers CLI `up` | builds only if no container exists | REUSES the existing one; creates (and may build) when none exists |
+| `/devcontainer rebuild` | CLI `up --remove-existing-container` | rebuilt (plus `--build-no-cache` with `--no-cache`) | DELETED and recreated |
+
+So after a reboot, a `docker stop`, or a Docker daemon restart, the cheap and non-destructive answer is
+`/devcontainer restart`: it is `docker start` on the container the registry already resolved, it never builds,
+it never touches the image, and it needs no `destructive` grant or confirmation (it is the inverse of `stop`).
+On success the selection is re-resolved, so the next command works — a session parked in `selected-stopped`
+does not need `list`, `use`, or a `/reload`.
+
+If the container no longer EXISTS, nothing can be started: `restart` answers
+`[selected-missing] Nothing to restart for this session. … run /devcontainer up`, and `up` (which can build and
+create) or `rebuild` (which replaces it deliberately) are the correct next steps.
 
 ### `workspace-not-allowed` (and a project that is outside Pi's directory)
 

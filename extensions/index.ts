@@ -74,7 +74,15 @@ import {
   DEV_CONTAINER_HOST_EXEC_TOOL,
   type ToolDefinitionLike,
 } from "../src/tools.js";
-import { createCommandHandlers, displayCommandResult, selectionFor, type CommandContextLike, type CommandServices } from "../src/commands.js";
+import {
+  createCommandHandlers,
+  displayCommandResult,
+  selectionFor,
+  verbSummaryLines,
+  VERB_HELP,
+  type CommandContextLike,
+  type CommandServices,
+} from "../src/commands.js";
 import { reconcileSelection } from "../src/commands.js";
 import { resolveTargetRepair } from "../src/target-repair.js";
 import { canonicalWorkspaceKey } from "../src/workspace-path.js";
@@ -906,29 +914,18 @@ async function showVerbPicker(
   ctx: ExtensionContext,
   run: (verbArg: string) => Promise<void>,
 ): Promise<void> {
+  // The rows come from `VERB_HELP` (src/commands.ts), the one catalogue `help` renders too: the picker
+  // used to be a second hand-maintained list and had already drifted from the handlers.
   if (!ctx.hasUI) {
     ctx.ui.notify(
-      "DevContainer management: list, status, use, up, build, rebuild, stop, remove, logs, host-exec, setup, off. Try /devcontainer <verb>.",
+      `DevContainer management: ${VERB_HELP.map((entry) => entry.verb).join(", ")}. Run /devcontainer help for what each does.`,
       "info",
     );
     return;
   }
   const choice = await ctx.ui.select(
     "DevContainer command",
-    [
-      "list - show registry + selection",
-      "status - show current selection",
-      "use [path] - select a target",
-      "up [path] - start a container",
-      "build [path] - build a container",
-      "rebuild [--no-cache] - delete + recreate the container (confirmed)",
-      "stop - stop selected container (confirmed)",
-      "remove - delete selected container (confirmed)",
-      "logs [--tail N] - container logs",
-      "host-exec --argv <value> - HOST escape hatch (audited; one --argv per argument)",
-      "setup - install/upgrade the Dev Containers CLI",
-      "off - return this session to the host (dormant)",
-    ],
+    verbSummaryLines(),
     ctx.signal !== undefined ? { signal: ctx.signal } : undefined,
   );
   if (choice === undefined) return;

@@ -89,6 +89,11 @@ function fakeDockerLifecycle(): { adapter: DockerLifecycleAdapter; calls: Array<
   const calls: Array<{ action: "stop" | "remove"; container: DockerContainer }> = [];
   const adapter: DockerLifecycleAdapter = {
     logs: vi.fn(),
+    restart: vi.fn(async (container: DockerContainer): Promise<LifecycleResult> => ({
+      status: "done" as const,
+      action: "restart" as const,
+      containerId: container.id,
+    })),
     stop: vi.fn(async (container: DockerContainer, confirmation?: LifecycleConfirmation): Promise<LifecycleResult> => {
       calls.push({ action: "stop", container });
       return confirmation === undefined

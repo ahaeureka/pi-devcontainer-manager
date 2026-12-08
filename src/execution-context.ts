@@ -84,6 +84,9 @@ export function renderExecutionContext(facts: ExecutionContextFacts): string | u
     "- Manages the host itself (docker daemon, host services/daemons), a host path outside the mount, or a build/test no container target can run → `devcontainer_host_exec`.",
   );
   lines.push(
+    "- The container is stopped rather than missing → `/devcontainer restart` starts it again with no build; use `up` only when no container exists, and `rebuild` only when the configuration changed.",
+  );
+  lines.push(
     "- Host-side file inspection/editing → the host file tools (read/write/edit); they see the same files via the bind mount.",
   );
 

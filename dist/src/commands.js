@@ -329,9 +329,160 @@ function startProgressNotices(services, ctx, operation, workspace, intervalMs = 
     timer.unref?.();
     return () => clearInterval(timer);
 }
+export const VERB_HELP = [
+    {
+        verb: "list",
+        summary: "Show discovered projects + containers and the current target",
+        usage: "/devcontainer list",
+        notes: ["Also repairs a selection whose container disappeared since it was made."],
+        toolReachable: true,
+    },
+    {
+        verb: "status",
+        summary: "Same status block, plus this session's host-command attempt count",
+        usage: "/devcontainer status",
+        notes: ["Read-only; no discovery of new projects beyond the cached registry read."],
+        toolReachable: true,
+    },
+    {
+        verb: "use",
+        summary: "Select the execution target for this session",
+        usage: "/devcontainer use [<workspace>|<container-id>] [--config <name|path>]",
+        notes: [
+            "No argument: interactive picker.",
+            "A workspace with 2+ running containers offers a container picker; an explicit container id also works headlessly.",
+            "The selection is persisted in the session, so /reload restores it.",
+            "Naming a workspace that is not a DevContainer project switches the session onto that project's container.",
+            "--config picks among several configurations of one workspace.",
+        ],
+        toolReachable: true,
+    },
+    {
+        verb: "restart",
+        summary: "Start the selected container again with `docker start` — no build, no image change",
+        usage: "/devcontainer restart",
+        notes: [
+            "This is the verb for 'the container stopped (reboot, stop, Docker restart) and I want it back'.",
+            "It never builds or recreates: one `docker start` against the already-configured container.",
+            "Not destructive, so it needs no policy grant and no confirmation.",
+            "If the container no longer EXISTS nothing can be started — use `up` (which may build) or `rebuild`.",
+            "After it succeeds the selection is re-resolved, so execution works on the next command.",
+        ],
+        toolReachable: true,
+    },
+    {
+        verb: "up",
+        summary: "Start the workspace's container (builds only if none exists)",
+        usage: "/devcontainer up [<workspace>] [--config <name|path>]",
+        notes: [
+            "REUSES an existing container and does NOT apply configuration changes to it; the result says so when it reused one.",
+            "It does not rebuild an image when a container already exists, but it DOES create one (and may build) when there is none — for 'the container stopped, start it again' prefer `restart`.",
+            "Use `rebuild` after editing devcontainer.json or the Dockerfile.",
+            "On success the selection is re-resolved, so execution works immediately.",
+        ],
+        toolReachable: true,
+    },
+    {
+        verb: "rebuild",
+        summary: "DELETE the workspace's container and recreate it from the current configuration",
+        usage: "/devcontainer rebuild [<workspace>] [--config <name|path>] [--no-cache]",
+        notes: [
+            "This is the verb for 'I changed devcontainer.json / the Dockerfile and nothing happened'.",
+            "Gated by destructive.allowRemove (it removes the container first) plus a fresh confirmation naming the container.",
+            "--no-cache also rebuilds the image from scratch.",
+        ],
+        destructive: true,
+        toolReachable: true,
+    },
+    {
+        verb: "build",
+        summary: "Build the image only — does not create or replace a container",
+        usage: "/devcontainer build [<workspace>] [--config <name|path>]",
+        toolReachable: true,
+    },
+    {
+        verb: "logs",
+        summary: "Bounded `docker logs` for the selected container",
+        usage: "/devcontainer logs [--tail <n>]",
+        notes: ["Default 100 lines; policy-checked and audited like any other operation."],
+        toolReachable: true,
+    },
+    {
+        verb: "stop",
+        summary: "Stop the selected container",
+        usage: "/devcontainer stop",
+        notes: ["Needs destructive.allowStop and a fresh confirmation.", "A stopped target fails closed with target-stopped until `up`."],
+        destructive: true,
+        toolReachable: true,
+    },
+    {
+        verb: "remove",
+        summary: "Delete the selected container (`docker rm -f`)",
+        usage: "/devcontainer remove",
+        notes: ["Needs destructive.allowRemove and a fresh confirmation."],
+        destructive: true,
+        toolReachable: true,
+    },
+    {
+        verb: "host-exec",
+        summary: "Run a command on the HOST (explicit, audited escape hatch)",
+        usage: "/devcontainer host-exec --argv <value> [--argv <value> ...]",
+        notes: [
+            "One --argv per argument, no shell and no quote processing; --argv=<value> passes an empty argument.",
+            "Granted by default; hostExecution.allow: false withholds it and the refusal is policy-denied.",
+            "Audited under operation \"host-exec\" (command fingerprint by default).",
+        ],
+        toolReachable: true,
+    },
+    {
+        verb: "setup",
+        summary: "Install or upgrade the Dev Containers CLI globally via npm",
+        usage: "/devcontainer setup",
+        notes: ["Needs an interactive confirmation; audited as operation \"setup\"."],
+        destructive: true,
+    },
+    {
+        verb: "off",
+        summary: "Clear the target and hand this session back to the host",
+        usage: "/devcontainer off",
+        notes: [
+            "The opt-out is persisted: /reload does not restore the target.",
+            "Automatic target adoption is suspended until an explicit use/up/rebuild.",
+            "With activation: \"always\" the surfaces stay engaged.",
+        ],
+        toolReachable: true,
+    },
+    {
+        verb: "help",
+        summary: "Show this catalogue",
+        usage: "/devcontainer help",
+    },
+];
+/** Render the catalogue for `help`, the no-UI notice and the dsh command. */
+export function renderVerbHelp() {
+    const lines = ["**/devcontainer** — DevContainer management", ""];
+    for (const entry of VERB_HELP) {
+        lines.push(`### ${entry.verb}${entry.destructive === true ? "  ⚠ destructive" : ""}`);
+        lines.push(entry.summary);
+        if (entry.usage !== undefined)
+            lines.push("```", entry.usage, "```");
+        for (const note of entry.notes ?? [])
+            lines.push(`- ${note}`);
+        lines.push("");
+    }
+    lines.push("Executes INSIDE the container: `devcontainer_exec`, the routed `bash` tool, `!`/`!!`.");
+    lines.push("Executes on the HOST: `devcontainer_host_exec`, `/devcontainer host-exec`.");
+    lines.push("Always the host filesystem: read / write / edit / grep / find / ls (the workspace is a bind mount).");
+    return lines.join("\n");
+}
+/** The one-line catalogue used where a full table does not fit (picker rows, hints). */
+export function verbSummaryLines() {
+    return VERB_HELP.map((entry) => `${entry.verb} - ${entry.summary}${entry.destructive === true ? " (confirmed)" : ""}`);
+}
 /** Namespaced command handler surface. */
 export function createCommandHandlers(services) {
     const handlers = {};
+    handlers["help"] = async () => ({ text: renderVerbHelp() });
     handlers["list"] = async (_args, ctx) => {
         // `list` is the command the extension tells operators to run to refresh;
         // actually re-resolve a stale/missing selection here so it repairs the
@@ -640,6 +791,9 @@ export function createCommandHandlers(services) {
         }
         return { text: `Build: ${outcome.workspaceKey}${outcome.imageName !== undefined ? ` → ${outcome.imageName}` : ""}` };
     };
+    handlers["restart"] = async (args, ctx) => {
+        return restartCommand(services, ctx, args);
+    };
     handlers["stop"] = async (args, ctx) => {
         return lifecycleCommand(services, ctx, "stop", args);
     };
@@ -724,6 +878,48 @@ export function createCommandHandlers(services) {
     return handlers;
 }
 /** Shared stop/remove flow: resolve container, confirm via ui, run with token. */
+/**
+ * `restart`: bring the selected container back with `docker start`.
+ *
+ * This exists because the two obvious alternatives are wrong for "it stopped": `up` goes through the
+ * Dev Containers CLI, which may BUILD (and, if the container is gone, create a new one), and `rebuild`
+ * deletes it outright. Restarting a container that was already configured must not be able to touch the
+ * image, so this path runs one docker command and nothing else. It is the inverse of `stop`, so it
+ * needs no policy grant and no confirmation — and it fails closed with a remedy when nothing is
+ * selected or the container no longer exists.
+ */
+async function restartCommand(services, ctx, _args) {
+    const snapshot = services.targetStore.snapshot();
+    const container = resolveContainer(snapshot);
+    if (container === undefined) {
+        // `selected-missing` is the case this verb cannot fix: the container is gone, so there is nothing
+        // to start and `up` (which may build) is the right answer. Say that instead of running docker.
+        const remedy = snapshot.status === "selected-missing"
+            ? "The container no longer exists; run /devcontainer up to recreate it."
+            : "Run /devcontainer list then /devcontainer use.";
+        return { text: `[${snapshot.status}] Nothing to restart for this session. ${remedy}` };
+    }
+    try {
+        const result = await services.execution.lifecycle({
+            operation: "restart",
+            initiator: "slash-command",
+            workspace: snapshot.workspaceKey ?? ctx.cwd,
+            container,
+            confirmation: undefined,
+        });
+        if (result.status !== "done") {
+            return { text: `[confirmation-required] ${result.instruction}` };
+        }
+        // The registry's view of this container is now stale (it was "exited"), and the selection may have
+        // been parked in `selected-stopped` — re-resolve so the very next command works.
+        const refreshed = await services.refreshRegistry();
+        const selection = await reconcileSelection(services, ctx, { workspaceKey: snapshot.workspaceKey ?? ctx.cwd }, refreshed.entries);
+        return { text: `Restart: \`${container.id.slice(0, 12)}\` started (no rebuild, image untouched).\nselection: ${selection.status}` };
+    }
+    catch (error) {
+        return { text: describeError(error) };
+    }
+}
 async function lifecycleCommand(services, ctx, action, _args) {
     const snapshot = services.targetStore.snapshot();
     const container = resolveContainer(snapshot);

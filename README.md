@@ -209,6 +209,8 @@ If the Dev Containers CLI is missing, run `/devcontainer setup` once.
 | `/devcontainer` | Interactive verb picker (or a usage line when no UI is available) |
 | `/devcontainer list` | Discover + render the registry; also repairs a stale selection |
 | `/devcontainer status` | Same status block (target, registry, route, caps) plus `host runs:` — this session's host-command attempt count and the programs they named |
+| `/devcontainer restart` | `docker start` on the selected container: restarts it **without building**, without touching the image, and without a confirmation (the inverse of `stop`). This is the verb for "the container stopped" |
+| `/devcontainer help` | Every verb with its usage line, its notes and the execution location (`inside the container` / `on the host` / `host filesystem`) |
 | `/devcontainer up [path]` | `devcontainer up --workspace-folder`; re-resolves the selection on success. It **reuses** an existing container (the CLI never compares one against the configuration), and the result says so when it did |
 | `/devcontainer rebuild [--no-cache]` | Delete this workspace's container and recreate it from the current `devcontainer.json` / Dockerfile (`devcontainer up --remove-existing-container`). This is what a configuration change needs; shares `destructive.allowRemove` and a fresh confirmation naming the container |
 | `/devcontainer build [path]` | `devcontainer build` — produces the image, does **not** replace a running container |

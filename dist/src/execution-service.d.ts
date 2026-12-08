@@ -49,7 +49,7 @@ export interface ExecOutcome {
     readonly stderr: string;
 }
 export interface LifecycleRequest {
-    readonly operation: "stop" | "remove";
+    readonly operation: "stop" | "remove" | "restart";
     readonly initiator: Initiator;
     readonly workspace: string;
     readonly container: DockerContainer;

@@ -65,6 +65,49 @@ export class NodeDockerLifecycleAdapter {
     async remove(container, confirmation, options = {}) {
         return this.destructive("remove", container, confirmation, ["rm", "-f", container.id], options.lifecycleLog);
     }
+    /**
+     * `docker start` the existing container — the "it stopped, bring it back" action.
+     *
+     * Deliberately its own entry point rather than a flag on `up`: `up` is the Dev Containers CLI, which
+     * may BUILD (or, with a missing container, create one). Restarting a container that already exists
+     * and was deliberately configured must not even be able to touch the image, so this runs one docker
+     * command against the resolved container and nothing else. It is not destructive, so it needs no
+     * policy grant and no confirmation: it changes no state that a `stop` could not change back.
+     */
+    async restart(container, _confirmation, options = {}) {
+        const lifecycleLog = options.lifecycleLog;
+        const argv = ["start", container.id];
+        lifecycleLog?.setCommand([this.options.dockerPath, ...argv]);
+        let result;
+        try {
+            result = await runBounded(this.runner, this.options.dockerPath, argv, {
+                cwd: this.options.cwd,
+                env: this.options.env,
+                maxOutputBytes: this.options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
+                timeoutMs: 60_000,
+                ...(lifecycleLog !== undefined ? { observeStdout: (chunk) => lifecycleLog.stdout(chunk) } : {}),
+                ...(lifecycleLog !== undefined ? { observeStderr: (chunk) => lifecycleLog.stderr(chunk) } : {}),
+                spawnError: dockerSpawnErrorSpec(this.options.dockerPath),
+            });
+        }
+        catch (error) {
+            this.finishLifecycleLog(lifecycleLog, undefined, error);
+            throw error;
+        }
+        if (result.exitCode !== 0) {
+            const detail = describeOutput(combineCommandOutput(result.stdout ?? "", result.stderr ?? ""));
+            const error = new RuntimeError({
+                kind: "docker-cli-failure",
+                message: `docker start failed for ${container.id.slice(0, 12)}${detail.length > 0 ? `: ${detail}` : "."}`,
+                exitCode: result.exitCode,
+                remedy: "Inspect the container with `/devcontainer status`; if it no longer exists, use `/devcontainer up`.",
+            });
+            this.finishLifecycleLog(lifecycleLog, result, error);
+            throw error;
+        }
+        this.finishLifecycleLog(lifecycleLog, result);
+        return { status: "done", action: "restart", containerId: container.id };
+    }
     async destructive(action, container, confirmation, argv, lifecycleLog) {
         if (!this.isFreshConfirmation(action, container.id, confirmation)) {
             return {

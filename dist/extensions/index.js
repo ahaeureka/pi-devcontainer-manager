@@ -46,7 +46,7 @@ import { TargetStore } from "../src/target-store.js";
 import { ExecutionService } from "../src/execution-service.js";
 import { createRoutedBashOperations } from "../src/bash-router.js";
 import { createDevcontainerExecTool, createDevcontainerStatusTool, createDevcontainerHostExecTool, devcontainerExecParams, devcontainerStatusParams, devcontainerHostExecParams, DEV_CONTAINER_HOST_EXEC_TOOL, } from "../src/tools.js";
-import { createCommandHandlers, displayCommandResult, selectionFor } from "../src/commands.js";
+import { createCommandHandlers, displayCommandResult, selectionFor, verbSummaryLines, VERB_HELP, } from "../src/commands.js";
 import { reconcileSelection } from "../src/commands.js";
 import { resolveTargetRepair } from "../src/target-repair.js";
 import { canonicalWorkspaceKey } from "../src/workspace-path.js";
@@ -744,24 +744,13 @@ export function resolveUserBash(rt, event = undefined) {
  * usage notice.
  */
 async function showVerbPicker(ctx, run) {
+    // The rows come from `VERB_HELP` (src/commands.ts), the one catalogue `help` renders too: the picker
+    // used to be a second hand-maintained list and had already drifted from the handlers.
     if (!ctx.hasUI) {
-        ctx.ui.notify("DevContainer management: list, status, use, up, build, rebuild, stop, remove, logs, host-exec, setup, off. Try /devcontainer <verb>.", "info");
+        ctx.ui.notify(`DevContainer management: ${VERB_HELP.map((entry) => entry.verb).join(", ")}. Run /devcontainer help for what each does.`, "info");
         return;
     }
-    const choice = await ctx.ui.select("DevContainer command", [
-        "list - show registry + selection",
-        "status - show current selection",
-        "use [path] - select a target",
-        "up [path] - start a container",
-        "build [path] - build a container",
-        "rebuild [--no-cache] - delete + recreate the container (confirmed)",
-        "stop - stop selected container (confirmed)",
-        "remove - delete selected container (confirmed)",
-        "logs [--tail N] - container logs",
-        "host-exec --argv <value> - HOST escape hatch (audited; one --argv per argument)",
-        "setup - install/upgrade the Dev Containers CLI",
-        "off - return this session to the host (dormant)",
-    ], ctx.signal !== undefined ? { signal: ctx.signal } : undefined);
+    const choice = await ctx.ui.select("DevContainer command", verbSummaryLines(), ctx.signal !== undefined ? { signal: ctx.signal } : undefined);
     if (choice === undefined)
         return;
     const picked = choice.split(" ")[0].toLowerCase();

@@ -8,6 +8,20 @@ to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`/devcontainer restart`** — `docker start` on the selected container. The container stopping (reboot,
+  `docker stop`, a Docker daemon restart) previously had only two answers, and neither is "bring it back
+  unchanged": `up` goes through the Dev Containers CLI, which builds and creates when it finds no container,
+  and `rebuild` deletes the container first. `restart` runs one docker command against the container the
+  registry already resolved, so it cannot touch an image by construction. It is the inverse of `stop`, so it
+  needs no `destructive` grant and no confirmation; on success the selection is re-resolved, so a session
+  parked in `selected-stopped` works on the very next command without `list`, `use` or `/reload`. When the
+  container no longer EXISTS it refuses with a remedy pointing at `up` (audited as `operation: "restart"`,
+  transcript under the usual lifecycle-log directory).
+- **`/devcontainer help`** — the verb catalogue, rendered from a single `VERB_HELP` table in
+  `src/commands.ts` that the interactive picker, the no-UI notice and the dsh command's usage text also use.
+  The four hand-maintained lists had already drifted (the picker described `up` without the reuse caveat and
+  `rebuild` without saying it is a removal). A test asserts catalogue ⇄ handler parity, that the gated verbs
+  are exactly the destructive ones, and that `up`/`rebuild` state the caveats that cost operators real time.
 - **[docs/usage.zh-CN.md](docs/usage.zh-CN.md) — a practical usage guide (Chinese).** The reference pages
   answer "what does this key do"; nothing answered "I want to get work done, what do I type". Covers the
   one-screen mental model, a five-minute start for Pi and for dsh (web/acp), how automatic target

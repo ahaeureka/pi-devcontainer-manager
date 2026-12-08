@@ -16,7 +16,7 @@ export const DEFAULT_LIFECYCLE_LOG_MAX_BYTES = 10 * 1024 * 1024;
 
 export type LifecycleLogOperation = Extract<
   OperationKind,
-  "up" | "build" | "rebuild" | "setup" | "stop" | "remove"
+  "up" | "build" | "rebuild" | "setup" | "stop" | "remove" | "restart"
 >;
 
 export interface LifecycleLogMetadata {

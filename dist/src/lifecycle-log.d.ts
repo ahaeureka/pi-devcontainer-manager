@@ -1,7 +1,7 @@
 import type { OperationKind } from "./types.js";
 export declare const DEFAULT_LIFECYCLE_LOG_RETENTION_DAYS = 14;
 export declare const DEFAULT_LIFECYCLE_LOG_MAX_BYTES: number;
-export type LifecycleLogOperation = Extract<OperationKind, "up" | "build" | "rebuild" | "setup" | "stop" | "remove">;
+export type LifecycleLogOperation = Extract<OperationKind, "up" | "build" | "rebuild" | "setup" | "stop" | "remove" | "restart">;
 export interface LifecycleLogMetadata {
     readonly operation: LifecycleLogOperation;
     readonly path: string;

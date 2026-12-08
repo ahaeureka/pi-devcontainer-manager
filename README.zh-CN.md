@@ -147,6 +147,8 @@ bash "pytest -q"
 | `/devcontainer` | 交互式动词选择器（无 UI 时输出用法提示） |
 | `/devcontainer list` | 发现并渲染注册表；同时修复失效的选择 |
 | `/devcontainer status` | 同一个状态块（目标、注册表、路由、上限），并额外显示 `host runs:`——本会话宿主命令的**尝试次数**与**程序名** |
+| `/devcontainer restart` | 对选中的容器执行 `docker start`：**不构建**、不动镜像、不需要确认（`stop` 的逆操作）。容器停了就用它 |
+| `/devcontainer help` | 列出全部动词：用法行、注意事项，以及执行位置（容器内 / 宿主机 / 宿主机文件系统） |
 | `/devcontainer up [path]` | `devcontainer up --workspace-folder`；成功后重新解析选择。它**复用**已存在的容器（CLI 从不拿容器和配置做比对），复用时结果里会明说 |
 | `/devcontainer rebuild [--no-cache]` | 删除该工作区的容器，并按当前的 `devcontainer.json` / Dockerfile 重建（`devcontainer up --remove-existing-container`）。改了配置就要用它；与 `remove` 共用 `destructive.allowRemove`，并需要一次点名容器的新鲜确认 |
 | `/devcontainer build [path]` | `devcontainer build`——只产出镜像，**不会**替换正在运行的容器 |

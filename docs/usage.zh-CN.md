@@ -85,7 +85,7 @@ ACP 没有命令面板，改用工具调用：让 agent 执行 `devcontainer` �
 | 情况 | 结果 |
 |---|---|
 | 当前工作区有运行中的容器 | 自动 `selected-valid` |
-| 当前工作区只有配置、没有容器 | **不会**自动启动容器；命令返回 `No DevContainer target is selected.`，处理办法是 `/devcontainer up` |
+| 当前工作区只有配置、没有容器 | **不会**自动启动容器；命令返回 `No DevContainer target is selected.`，处理办法是 `/devcontainer up`（容器已被删除）或 `/devcontainer restart`（容器只是停了） |
 | 同一工作区有 2 个以上运行中的容器 | `selected-ambiguous`，绝不按 Docker 列表顺序猜；用 `/devcontainer use <container-id>` 指定 |
 | 目标被现实推翻（容器被 stop / 被删） | 一旦出现**运行中**的候选就自动修复；`stop` 依然权威 |
 | 执行过 `/devcontainer off` | 自动选用被**暂停**，直到你 `use` / `up` / `rebuild` |
@@ -105,7 +105,17 @@ ACP 没有命令面板，改用工具调用：让 agent 执行 `devcontainer` �
 
 输出里 `- /path/to/project [running] ▸` 的 `▸` 就是当前目标，`[config-only]` 表示只发现了配置。
 
-### 4.2 选一个目标
+### 4.2 忘了有什么动词
+
+```text
+/devcontainer help
+```
+
+输出是**唯一权威**的动词目录（选择器、无 UI 提示、dsh 的用法行都从同一张表渲染）：每个动词的用途、
+用法行、注意事项，以及三类执行位置（容器内 / 宿主机 / 宿主机文件系统）。带 `⚠ destructive` 标记的需要
+`destructive` 授权 + 一次确认。
+
+### 4.3 选一个目标
 
 ```text
 /devcontainer use                    # 无参数：交互式选择
@@ -116,11 +126,12 @@ ACP 没有命令面板，改用工具调用：让 agent 执行 `devcontainer` �
 
 一个工作区可以有多份配置（`.devcontainer/<name>/devcontainer.json`）；`--config` 在这里选哪一份，`up`/`build`/`rebuild` 也认同一个参数。
 
-### 4.3 启动 / 复用 / 重建（最容易搞错的一块）
+### 4.4 启动 / 复用 / 重建 / 重启（最容易搞错的一块）
 
 | 你改了什么 | 该用哪条 | 原因 |
 |---|---|---|
-| 什么都没改，容器没了 | `/devcontainer up` | 找不到容器时它会构建并创建 |
+| 容器**停了**（重启机器、`docker stop`、Docker 守护进程重启），容器还在 | **`/devcontainer restart`** | 只执行 `docker start <id>`：不构建、不动镜像、不需要确认。**这是"重启"** |
+| 什么都没改，容器**已被删除** | `/devcontainer up` | 没有容器可启动，`up` 会创建（可能构建） |
 | **`devcontainer.json` 或 Dockerfile** | `/devcontainer rebuild` | `up` 会**复用**已存在的容器（CLI 从不拿容器和配置做比较），配置变更不会生效。`rebuild` 先删再按当前配置重建（`--no-cache` 连镜像一起重来） |
 | 只想要镜像，不想动容器 | `/devcontainer build` | 只产出镜像 |
 | 只想换基础镜像/加缓存 | `/devcontainer rebuild --no-cache` | `build --no-cache` + `--remove-existing-container` |
@@ -134,9 +145,13 @@ container; run /devcontainer rebuild to recreate it
 
 `rebuild` 是**删除操作**：它和 `remove` 共用 `destructive.allowRemove`，并且会弹一次点名容器的确认。
 
+`restart` 则相反：它是 `stop` 的逆操作，**不需要**任何授权与确认，成功后会重新解析选择，所以停在
+`selected-stopped` 的会话下一条命令就能用（不必 `list`、`use` 或 `/reload`）。容器已被删除时它会明确拒绝，
+并告诉你去用 `up`。
+
 多份配置时：`up|build|rebuild` 不带 `--config` 就用"该工作区已选定的配置"，否则用发现的最高优先级那份。
 
-### 4.4 在容器里跑东西：四个入口怎么选
+### 4.5 在容器里跑东西：四个入口怎么选
 
 | 场景 | 用什么 |
 |---|---|
@@ -151,7 +166,7 @@ container; run /devcontainer rebuild to recreate it
 
 **时间上限**：`maxTimeoutSeconds`（默认 900 秒）是硬上限。容器的 `devcontainer exec` 适配器、宿主命令跑者都用它作为 CLI/子进程自身的超时，所以请求里给的 `timeoutSeconds` 再大也会被它兜住。
 
-### 4.5 需要在宿主机上跑
+### 4.6 需要在宿主机上跑
 
 | 场景 | 用什么 |
 |---|---|
@@ -164,7 +179,7 @@ container; run /devcontainer rebuild to recreate it
 - 本会话第一次尝试时，操作者会收到一条提示；
 - 配置可以整层关掉它（`hostExecution.allow: false`），关掉后报 `policy-denied`——这不是让你改回容器重试的信号。
 
-### 4.6 看日志
+### 4.7 看日志
 
 ```text
 /devcontainer logs              # 最近 100 行
@@ -179,7 +194,7 @@ container; run /devcontainer rebuild to recreate it
 
 `/devcontainer status` 会给出最近一份的路径。这些转录**可能含敏感数据**，不进模型上下文；生命周期失败时扩展会把路径交给 agent，让 agent 自己读并分析根因（读的动作因此留在会话里可见）。
 
-### 4.7 停止 / 删除容器
+### 4.8 停止 / 删除容器
 
 ```text
 /devcontainer stop    # 需要 destructive.allowStop = true + 一次确认
@@ -188,7 +203,7 @@ container; run /devcontainer rebuild to recreate it
 
 默认两者都**关闭**，因为它们会破坏你正在用的环境。没有交互 UI 时返回 `confirmation-required`，绝不会静默执行。
 
-### 4.8 收工：交还给宿主机
+### 4.9 收工：交还给宿主机
 
 ```text
 /devcontainer off
@@ -301,7 +316,7 @@ devcontainer use /path/to/project     # web：命令面板；acp：让 agent 调
 | 你看到的 | 含义 | 处理 |
 |---|---|---|
 | `No DevContainer target is selected.` | 当前工作区没有运行中的容器（或已 `off`） | `/devcontainer up`；或 `use` 一个已有目标 |
-| `target-stopped` | 目标被选中但容器没跑 | `/devcontainer up` |
+| `target-stopped` | 目标被选中但容器没跑 | `/devcontainer restart`（容器还在）或 `up`（容器已不存在） |
 | `ambiguous-candidate` | 同一工作区有多个运行中容器 | `/devcontainer use <container-id>` |
 | `policy-denied`（`workspace-not-allowed`） | 工作区不在允许根内 | 在**全局**配置加 `allowedWorkspaceRoots`，然后 `/reload`（拒绝信息会列出请求路径、会话 cwd 和生效的根） |
 | `policy-denied`（`destructive-operation-disabled`） | 没授权 stop/remove/rebuild | 两层都设 `destructive.allowStop`/`allowRemove` |

@@ -240,6 +240,32 @@ export declare function configPathFor(entry: RegistryEntry, requested: {
 }): ConfigResolution;
 /** Resolve a `--config` selector against every configuration of one workspace. */
 export declare function resolveConfigCandidate(entry: RegistryEntry, requested: string): ConfigResolution;
+/**
+ * The verb catalogue: ONE description of every command this extension exposes.
+ *
+ * The verb picker, the no-UI notice, `/devcontainer help` and the dsh command's `input.hint` all
+ * render from here, because they used to be four hand-maintained lists and had already drifted (the
+ * picker advertised `up [path] - start a container` without the reuse caveat, and `rebuild` without
+ * saying it is a removal). Adding a handler without adding it here is caught by a test.
+ */
+export interface VerbHelp {
+    readonly verb: string;
+    /** When you need it, in one line. */
+    readonly summary: string;
+    /** Arguments it accepts, exactly as the built-in usage line shows them. */
+    readonly usage?: string;
+    /** Behaviour worth knowing before you run it (reuse, gates, confirmations, side effects). */
+    readonly notes?: readonly string[];
+    /** True for verbs that delete or replace state and therefore need a fresh confirmation. */
+    readonly destructive?: boolean;
+    /** True for model-facing tool equivalents (the agent can reach it without the command surface). */
+    readonly toolReachable?: boolean;
+}
+export declare const VERB_HELP: readonly VerbHelp[];
+/** Render the catalogue for `help`, the no-UI notice and the dsh command. */
+export declare function renderVerbHelp(): string;
+/** The one-line catalogue used where a full table does not fit (picker rows, hints). */
+export declare function verbSummaryLines(): string[];
 /** Namespaced command handler surface. */
 export declare function createCommandHandlers(services: CommandServices): Record<string, (args: string, ctx: CommandContextLike) => Promise<CommandResult>>;
 /**

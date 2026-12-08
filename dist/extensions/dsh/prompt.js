@@ -35,10 +35,10 @@ export function devcontainerPromptText(runtime, options) {
     lines.push("Execution surfaces (choose by WHAT the command operates on, not by its name):");
     lines.push("- shell commands run INSIDE the selected container for a DevContainer-managed workspace;");
     lines.push("  in a workspace without its own devcontainer configuration they run on the host unchanged.");
-    lines.push("- `devcontainer` tool / `/devcontainer <verb>` → `list`, `status`, `use`, `off`, `up`, `rebuild`, `build`, `logs`, `stop`, `remove`.");
+    lines.push("- `devcontainer` tool / `/devcontainer <verb>` → `list`, `status`, `use`, `restart`, `up`, `rebuild`, `build`, `logs`, `stop`, `remove`, `off`, `help`.");
     lines.push("");
     lines.push("Rules:");
-    lines.push("- A command refused with `No DevContainer target is selected.` means the project has no RUNNING container: run `devcontainer up` (adoption never starts one).");
+    lines.push("- A command refused with `No DevContainer target is selected.` means the project has no RUNNING container: `devcontainer restart` starts an EXISTING container (no build, no image change), `devcontainer up` is for when none exists (it may build), `devcontainer rebuild` deletes and recreates it. Adoption never starts one.");
     lines.push("- Two running containers for one workspace is `selected-ambiguous`: pass an explicit id with `devcontainer use <container-id>`.");
     lines.push("- `devcontainer off` suspends automatic adoption for this session; `use`/`up` resume it.");
     lines.push("- Host paths stay valid for host file tools: the workspace is bind-mounted, so the same file has one host path and one container path.");

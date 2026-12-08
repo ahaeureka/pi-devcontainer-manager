@@ -47,12 +47,12 @@ export function devcontainerPromptText(runtime: DshRuntime, options: PromptSecti
   lines.push("- shell commands run INSIDE the selected container for a DevContainer-managed workspace;");
   lines.push("  in a workspace without its own devcontainer configuration they run on the host unchanged.");
   lines.push(
-    "- `devcontainer` tool / `/devcontainer <verb>` → `list`, `status`, `use`, `off`, `up`, `rebuild`, `build`, `logs`, `stop`, `remove`.",
+    "- `devcontainer` tool / `/devcontainer <verb>` → `list`, `status`, `use`, `restart`, `up`, `rebuild`, `build`, `logs`, `stop`, `remove`, `off`, `help`.",
   );
   lines.push("");
   lines.push("Rules:");
   lines.push(
-    "- A command refused with `No DevContainer target is selected.` means the project has no RUNNING container: run `devcontainer up` (adoption never starts one).",
+    "- A command refused with `No DevContainer target is selected.` means the project has no RUNNING container: `devcontainer restart` starts an EXISTING container (no build, no image change), `devcontainer up` is for when none exists (it may build), `devcontainer rebuild` deletes and recreates it. Adoption never starts one.",
   );
   lines.push(
     "- Two running containers for one workspace is `selected-ambiguous`: pass an explicit id with `devcontainer use <container-id>`.",
