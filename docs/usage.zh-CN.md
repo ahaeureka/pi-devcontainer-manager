@@ -151,6 +151,35 @@ container; run /devcontainer rebuild to recreate it
 
 多份配置时：`up|build|rebuild` 不带 `--config` 就用"该工作区已选定的配置"，否则用发现的最高优先级那份。
 
+#### 改了 `devcontainer.json` 为什么没生效：三个动词读不读配置
+
+这是最容易搞错的一点，先给结论：**只有 `rebuild` 会读配置。`restart` 和 `up` 都不会。**
+
+| 动词 | 实际执行 | 读 `devcontainer.json`？ | 容器级变更（挂载、端口、features、`remoteUser`…） |
+|---|---|---|---|
+| `restart` | `docker start <已有 id>` | **不读**（代码里只拿 id 拼 argv） | **不生效** |
+| `up` | Dev Containers CLI `up` | 只在**找不到容器**时读 | 容器存在时**不生效**（结果是 `reused: …`） |
+| `rebuild` | CLI `up --remove-existing-container` | **读，且按它重建** | **生效** |
+
+原因是机制限制，不是实现取舍：`mounts`、`ports`、`runArgs` 这些是**创建容器时**写进容器 spec 的，Docker 没有"给已存在的容器追加挂载"这个操作。`docker start` 只是把现成的容器再跑起来。
+
+实测（给 fixture 加一条 `source=/tmp/x,target=/mnt/probe,type=bind`，同一份配置依次跑三个动词）：
+
+```text
+restart  → 容器 dbc4079b13fd（同一个）  挂载仍只有工作区      配置未生效
+up       → 容器 dbc4079b13fd（复用的）  挂载仍只有工作区      结果自带 reused 警告
+rebuild  → 容器 cc894afb3075（新容器）  + /tmp/x -> /mnt/probe  配置生效
+```
+
+`rebuild` 之后在容器里 `cat /mnt/probe/probe.txt` 能读到，宿主侧改文件容器立即可见（bind 挂载是实时的）。
+
+两个实用推论：
+
+- **不必因为它重建镜像**：`rebuild` 默认只重建**容器**、复用已有镜像层；只有加 `--no-cache` 才连镜像一起重来。代价是跑一遍 `postCreateCommand` 之类的生命周期脚本，不是重装整条工具链。
+- **只想重启就别用 `up`**：`up` 在容器存在时既不改配置、又比 `restart` 慢（要走一遍 CLI），而"容器停了"这种最常见的场景 `restart` 就够了。
+
+> 对照记忆：`restart` = 不读配置的"重跑"；`up` = 只在无容器时创建；`rebuild` = 删掉按当前配置重建。
+
 ### 4.5 在容器里跑东西：四个入口怎么选
 
 | 场景 | 用什么 |

@@ -364,6 +364,7 @@ export const VERB_HELP = [
         notes: [
             "This is the verb for 'the container stopped (reboot, stop, Docker restart) and I want it back'.",
             "It never builds or recreates: one `docker start` against the already-configured container.",
+            "It does NOT read devcontainer.json, so a changed mount/port/feature/remoteUser cannot apply through it — those need `rebuild`.",
             "Not destructive, so it needs no policy grant and no confirmation.",
             "If the container no longer EXISTS nothing can be started — use `up` (which may build) or `rebuild`.",
             "After it succeeds the selection is re-resolved, so execution works on the next command.",

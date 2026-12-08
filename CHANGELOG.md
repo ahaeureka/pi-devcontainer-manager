@@ -17,6 +17,15 @@ to [Semantic Versioning](https://semver.org/).
   parked in `selected-stopped` works on the very next command without `list`, `use` or `/reload`. When the
   container no longer EXISTS it refuses with a remedy pointing at `up` (audited as `operation: "restart"`,
   transcript under the usual lifecycle-log directory).
+- **Documented which verb reads the configuration.** `restart` runs `docker start` and never reads
+  `devcontainer.json`; `up` reads it only when no container exists; only `rebuild` applies a changed
+  mount, port, feature or `remoteUser`. Verified on a fixture by adding a bind mount and running all
+  three: `restart` and `up` left the mount list unchanged (same container id), `rebuild` produced a new
+  container with the extra mount, readable from inside. Docker has no operation that adds a mount to an
+  existing container, so this is a mechanism boundary rather than a design choice. Recorded in
+  `docs/usage.zh-CN.md` (a comparison table plus the measurement) and in
+  `docs/troubleshooting.md` under "I changed devcontainer.json or the Dockerfile and nothing changed";
+  the `restart` help notes now say it too.
 - **`/devcontainer help`** — the verb catalogue, rendered from a single `VERB_HELP` table in
   `src/commands.ts` that the interactive picker, the no-UI notice and the dsh command's usage text also use.
   The four hand-maintained lists had already drifted (the picker described `up` without the reuse caveat and

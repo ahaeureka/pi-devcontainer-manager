@@ -315,6 +315,18 @@ delete; `/reload` after adding the grant. Two things that do NOT need it:
 `up` says when it reused a container (`reused: <id> already existed — configuration changes are NOT
 applied to an existing container`), so a silent no-op is no longer silent.
 
+`/devcontainer restart` is NOT an exception to this and is not a shortcut for it: it runs
+`docker start <existing id>` and never reads `devcontainer.json`, so a changed mount, port, feature or
+`remoteUser` cannot apply through it — those are written into the container spec when the container is
+CREATED, and Docker has no operation that adds a mount to a running container. Verified on a fixture:
+adding `"mounts": ["source=/tmp/x,target=/mnt/probe,type=bind"]` then running `restart` → same
+container id, unchanged mount list; `up` → same (reused); `rebuild` → new container id with the extra
+mount, readable from inside with `cat /mnt/probe/probe.txt`.
+
+That also means `rebuild` is usually cheaper than it sounds: it recreates the CONTAINER and reuses the
+existing image layers, so the cost is the lifecycle scripts (`postCreateCommand` and friends), not a
+toolchain reinstall. `--no-cache` is what rebuilds the image.
+
 ### `/devcontainer` prints `[devcontainer-manager] …` warnings
 
 Those are discovery diagnostics: the host scan could not finish. Typical lines are `cannot read

@@ -97,6 +97,8 @@ describe("restart vs up vs rebuild — the three answers to 'it is not running'"
     expect(restart?.summary).toMatch(/no build/i);
     expect(restart?.destructive).toBeUndefined();
     expect(restart?.notes?.join(" ")).toMatch(/never builds or recreates/i);
+    // The trap this verb sets: it does not read the configuration either.
+    expect(restart?.notes?.join(" ")).toMatch(/does NOT read devcontainer\.json/i);
   });
 
   it("up says it may create/build when nothing exists, and points at restart", () => {
